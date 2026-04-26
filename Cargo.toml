@@ -1,0 +1,55 @@
+[package]
+name = "ticksupply"
+version = "0.1.0-rc.1"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Official Rust client for the Ticksupply market data API"
+repository = "https://github.com/Ticksupply/ticksupply-rust"
+homepage = "https://ticksupply.com"
+documentation = "https://docs.rs/ticksupply"
+readme = "README.md"
+keywords = ["ticksupply", "market-data", "api", "trading", "crypto"]
+categories = ["api-bindings", "asynchronous"]
+
+[dependencies]
+reqwest      = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+tokio        = { version = "1",    features = ["time"] }
+serde        = { version = "1",    features = ["derive"] }
+serde_json   = "1"
+thiserror    = "1"
+futures      = "0.3"
+async-stream = "0.3"
+bytes        = "1"
+url          = "2"
+chrono       = { version = "0.4", optional = true, default-features = false, features = ["serde", "clock"] }
+time         = { version = "0.3", optional = true, features = ["serde", "parsing"] }
+rust_decimal = { version = "1",   optional = true, default-features = false, features = ["std"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["time", "macros", "rt-multi-thread"] }
+wiremock = "0.6"
+pretty_assertions = "1"
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[features]
+default      = ["chrono"]
+chrono       = ["dep:chrono"]
+time         = ["dep:time"]
+rust_decimal = ["dep:rust_decimal"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[[example]]
+name = "create_export"
+required-features = ["chrono"]
+
+[[example]]
+name = "smoke_test"
+required-features = ["chrono"]
+
+# This crate is published independently and is not part of the backend workspace.
+[workspace]
