@@ -9,7 +9,7 @@ Official Rust client for the [Ticksupply](https://ticksupply.com) market data AP
 
 ```toml
 [dependencies]
-ticksupply = "0.1"
+ticksupply = "0.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -101,7 +101,7 @@ async fn demo(client: &Client) {
 Disable defaults when you only need raw `i64` nanoseconds:
 
 ```toml
-ticksupply = { version = "0.1", default-features = false }
+ticksupply = { version = "0.2", default-features = false }
 ```
 
 ## Development
