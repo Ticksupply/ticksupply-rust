@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-04-27
+
+### Fixed
+
+- README install snippets now reference `ticksupply = "0.2"` instead of the stale `"0.1"` carried over from the 0.2.0 release.
+
 ## [0.2.0] — 2026-04-27
 
 ### Added
