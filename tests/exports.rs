@@ -127,6 +127,52 @@ async fn create_export_with_inline_schema_serializes_as_object() {
 }
 
 #[tokio::test]
+async fn create_export_with_inline_content_serializes_typed_schema() {
+    use ticksupply::resources::export_schemas::{
+        DataType, ExchangeExtractor, MetaExtraction, MetaValue, SchemaColumn, SchemaContent,
+    };
+    let (server, client) = mock_client().await;
+    let content = SchemaContent::builder()
+        .column(SchemaColumn::meta(
+            "ts",
+            MetaExtraction::new(MetaValue::CollectionTimestampNs),
+        ))
+        .column(SchemaColumn::data("price").exchange(
+            "binance",
+            ExchangeExtractor::json("data.p", DataType::Decimal(18)),
+        ))
+        .build();
+
+    Mock::given(method("POST"))
+        .and(path("/v1/exports"))
+        .and(body_partial_json(serde_json::json!({
+            "schema": {
+                "columns": [
+                    { "output_column": "ts",
+                      "meta": { "value": "collection_timestamp_ns" } },
+                    { "output_column": "price",
+                      "data": { "binance": { "json": { "path": "data.p", "type": "decimal(18)" } } } }
+                ]
+            }
+        })))
+        .respond_with(ResponseTemplate::new(202).set_body_json(job_json("exp_a", "queued")))
+        .mount(&server)
+        .await;
+
+    client
+        .exports()
+        .create(
+            1,
+            1_704_067_200_000_000_000_i64,
+            1_704_153_600_000_000_000_i64,
+        )
+        .inline_content(content)
+        .send()
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn create_export_inline_schema_replaces_prior_schema() {
     let (server, client) = mock_client().await;
     let inline = serde_json::json!({

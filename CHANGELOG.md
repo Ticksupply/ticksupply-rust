@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] — 2026-04-27
+
+### Added
+
+- `client.export_schemas()` now covers the full schema lifecycle: `create`, `update` (atomic publish), `create_draft`, `get_draft`, `update_draft`, `discard_draft`, and `publish_draft`. Each mutation is a builder with `.idempotency_key(...).send().await`.
+- `SchemaHandle` returned from `client.export_schemas().for_id("sch_…")`, hosting every schema-relative operation without repeating the id.
+- Typed schema models: `StreamCategory`, `MetaValue`, `TimestampFormat`, `DataType`, `MetaExtraction`, `JsonExtraction`, `ExchangeExtractor`, `ColumnSource`, `SchemaColumn` (with `meta` / `data(...).exchange(...)` constructors), `UnfoldConfig`, `TaggedArray`, `DeriveOp`, `DeriveField`, and a reusable `SchemaContent` (with `SchemaContent::builder()`).
+- `CreateExportRequest::inline_content(SchemaContent)` accepts a typed inline schema alongside the existing raw-JSON `inline_schema`.
+
+### Changed (breaking)
+
+- `ExportSchemaWithVersion.columns` / `.unfold` / `.derive` are now strongly typed (`Vec<SchemaColumn>`, `Option<HashMap<String, UnfoldConfig>>`, `Option<HashMap<String, Vec<DeriveField>>>`) instead of `serde_json::Value`. Callers reading these fields need to be updated.
+- `ExportSchemaListItem.stream_category` is now `StreamCategory` instead of `String`. Unknown server values round-trip through `StreamCategory::Other(String)`.
+- `client.export_schemas().delete(id)` is now a builder — call `.send().await` after it (and optionally `.idempotency_key(...)` for retry safety).
+
 ## [0.1.0] — 2026-04-26
 
 Initial release of the Ticksupply Rust client.

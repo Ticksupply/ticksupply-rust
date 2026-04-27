@@ -344,17 +344,18 @@ impl<'a> CreateExportRequest<'a> {
         self
     }
 
-    /// Sets an inline, ad-hoc column schema.
+    /// Sets an inline, ad-hoc column schema as raw JSON.
     ///
     /// Use this to prototype a custom export without creating a stored
     /// schema first. The value is serialized as-is under the `schema` key
     /// and must match the API's inline shape — at minimum a `columns`
     /// array, optionally with `unfold` and `derive` maps (see
     /// [the API reference](https://docs.ticksupply.com/api/exports/create)).
-    /// Replaces any prior [`Self::schema`] or [`Self::inline_schema`]
-    /// call on this builder.
+    /// Replaces any prior [`Self::schema`], [`Self::inline_schema`], or
+    /// [`Self::inline_content`] call on this builder.
     ///
-    /// For stored or built-in schemas, prefer [`Self::schema`].
+    /// For stored or built-in schemas, prefer [`Self::schema`]. For
+    /// typed inline schemas, prefer [`Self::inline_content`].
     ///
     /// # Examples
     ///
@@ -366,7 +367,8 @@ impl<'a> CreateExportRequest<'a> {
     ///     .create(12345, 1_704_067_200_000_000_000_i64, 1_704_070_800_000_000_000_i64)
     ///     .inline_schema(json!({
     ///         "columns": [
-    ///             {"name": "ts", "source": {"kind": "collection_timestamp_ns"}}
+    ///             {"output_column": "ts",
+    ///              "meta": {"value": "collection_timestamp_ns"}}
     ///         ]
     ///     }))
     ///     .send().await?;
@@ -374,6 +376,42 @@ impl<'a> CreateExportRequest<'a> {
     /// # Ok(()) }
     /// ```
     pub fn inline_schema(mut self, v: serde_json::Value) -> Self {
+        self.schema = Some(SchemaArg::Inline(v));
+        self
+    }
+
+    /// Sets an inline column schema from a typed
+    /// [`SchemaContent`](crate::resources::export_schemas::SchemaContent).
+    ///
+    /// Replaces any prior [`Self::schema`], [`Self::inline_schema`], or
+    /// [`Self::inline_content`] call on this builder.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn example() -> ticksupply::Result<()> {
+    /// use ticksupply::resources::export_schemas::{
+    ///     MetaExtraction, MetaValue, SchemaColumn, SchemaContent,
+    /// };
+    /// let content = SchemaContent::builder()
+    ///     .column(SchemaColumn::meta(
+    ///         "ts",
+    ///         MetaExtraction::new(MetaValue::CollectionTimestampNs),
+    ///     ))
+    ///     .build();
+    /// let client = ticksupply::Client::new()?;
+    /// let job = client.exports()
+    ///     .create(12345, 1_704_067_200_000_000_000_i64, 1_704_070_800_000_000_000_i64)
+    ///     .inline_content(content)
+    ///     .send().await?;
+    /// # let _ = job;
+    /// # Ok(()) }
+    /// ```
+    pub fn inline_content(
+        mut self,
+        content: crate::resources::export_schemas::SchemaContent,
+    ) -> Self {
+        let v = serde_json::to_value(&content).expect("SchemaContent always serializes to JSON");
         self.schema = Some(SchemaArg::Inline(v));
         self
     }

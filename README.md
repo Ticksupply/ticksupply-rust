@@ -68,7 +68,7 @@ let client = ticksupply::Client::builder()
 - `client.subscriptions()` — manage subscriptions
 - `client.exports()` — create and download historical exports
 - `client.availability()` — query data availability
-- `client.export_schemas()` — list, inspect, and delete saved output schemas. Creating or editing saved schemas is not yet in the Rust SDK; for custom columns today, pass a schema object to `client.exports().create(...).inline_schema(...)`. Full CRUD (including the draft → publish flow the Python client exposes) is planned for a future release.
+- `client.export_schemas()` — define and manage custom output schemas. Build a `SchemaContent` once and pass it to `create`, `update`, or the draft workflow (`create_draft` → `update_draft` → `publish_draft`). Use `client.export_schemas().for_id("sch_…")` for a handle that hosts the schema-relative ops without repeating the id. For ad-hoc one-off schemas, pass a `SchemaContent` to `client.exports().create(...).inline_content(...)` instead of saving it.
 - `client.billing()` — inspect plan, access status, usage
 
 ## Error Handling

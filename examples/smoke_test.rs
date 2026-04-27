@@ -1,5 +1,6 @@
 //! Live smoke test: exercise catalog, availability, billing, subscription
-//! lifecycle, exports lifecycle, and export-schemas list.
+//! lifecycle, exports lifecycle, export-schemas list, and the full
+//! export-schema CRUD + draft → publish workflow.
 //!
 //! Run: `TICKSUPPLY_API_KEY=... cargo run --example smoke_test`
 //!
@@ -10,6 +11,10 @@ use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use futures::TryStreamExt;
+use ticksupply::resources::export_schemas::{
+    DataType, ExchangeExtractor, MetaExtraction, MetaValue, SchemaColumn, SchemaContent,
+    StreamCategory, TimestampFormat,
+};
 use ticksupply::resources::exports::ExportStatus;
 use ticksupply::Client;
 
@@ -163,6 +168,77 @@ async fn main() -> ticksupply::Result<()> {
             s.id, s.name, s.version, s.is_built_in, s.has_draft
         );
     }
+
+    println!("\n== export-schema lifecycle (create → draft → update → publish → delete) ==");
+    let schema_name = format!("smoke-{}", uuid::Uuid::new_v4().simple());
+    let v1 = SchemaContent::builder()
+        .column(SchemaColumn::meta(
+            "ts",
+            MetaExtraction::new(MetaValue::CollectionTimestampNs).format(TimestampFormat::Iso8601),
+        ))
+        .column(SchemaColumn::data("price").exchange(
+            "binance",
+            ExchangeExtractor::json("data.p", DataType::Decimal(18)),
+        ))
+        .build();
+    let created = client
+        .export_schemas()
+        .create(&schema_name, StreamCategory::Trade, v1)
+        .idempotency_key(uuid::Uuid::new_v4().to_string())
+        .send()
+        .await?;
+    println!(
+        "  created: {} {} v{} (built_in={})",
+        created.id, created.name, created.version, created.is_built_in
+    );
+
+    let h = client.export_schemas().for_id(&created.id);
+
+    h.create_draft()
+        .idempotency_key(uuid::Uuid::new_v4().to_string())
+        .send()
+        .await?;
+    let draft = h.get_draft().await?;
+    println!(
+        "  draft created (copy of v{}, has_draft={})",
+        draft.version, draft.has_draft
+    );
+
+    let v2 = SchemaContent::builder()
+        .column(SchemaColumn::meta(
+            "ts",
+            MetaExtraction::new(MetaValue::CollectionTimestampNs).format(TimestampFormat::Iso8601),
+        ))
+        .column(SchemaColumn::data("price").exchange(
+            "binance",
+            ExchangeExtractor::json("data.p", DataType::Decimal(18)),
+        ))
+        .column(SchemaColumn::data("qty").exchange(
+            "binance",
+            ExchangeExtractor::json("data.q", DataType::Decimal(18)),
+        ))
+        .build();
+    h.update_draft(v2).send().await?;
+    let updated_draft = h.get_draft().await?;
+    println!("  draft updated: {} columns", updated_draft.columns.len());
+
+    let published = h
+        .publish_draft()
+        .idempotency_key(uuid::Uuid::new_v4().to_string())
+        .send()
+        .await?;
+    println!(
+        "  published: v{} has_draft={} columns={}",
+        published.version,
+        published.has_draft,
+        published.columns.len()
+    );
+
+    h.delete()
+        .idempotency_key(uuid::Uuid::new_v4().to_string())
+        .send()
+        .await?;
+    println!("  deleted: {}", created.id);
 
     println!("\n== export lifecycle (create → poll → download → delete) ==");
     // Need an active or paused subscription for the export to cover data.
